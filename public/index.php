@@ -24,16 +24,37 @@ try {
     
     if($method === "GET" && $path === "/health") {
         $version = $pdo->query("SHOW server_version")->fetchColumn();
-        response(["status"=>"ok", "database" => "connected", "postgresql"=>$version]);
+        $totalTable = (int) $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"
+        )->fetchColumn();
+        $timeServer = $pdo->query(
+            "SELECT now()"
+        )->fetchColumn();
+        response([
+            "status"=>"ok", 
+            "database" => "connected", 
+            "postgresql"=>$version, 
+            "total_table"=>$totalTable,
+            "time_server"=>$timeServer,
+        ]);
     }
 
     response(["error"=> "Not found endpoint"],404);
+}catch(PDOException $e){
+    error_log($e->getMessage());
+
+    $debug = ($env["APP_DEBUG"]??"false") === "true";
+    response(
+        ["error"=>"Internal server error"] + ($debug?["detail"=>"Cannot connect to DB: " . $e->getMessage()]:[]),
+        503
+    );
 }catch(Throwable $e){
     error_log($e::class . ": " . $e->getMessage());
 
     $debug = ($env["APP_DEBUG"]??"false") === "true";
     response(
         ["error"=> "Internal server error."] + ($debug? ["detail"=>$e->getMessage()]:[]),
+        500
     );
 }
 
